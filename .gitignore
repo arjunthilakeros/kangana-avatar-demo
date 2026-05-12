@@ -1,0 +1,17 @@
+# runtime upload artifacts — these are user-uploaded, not source code
+avatars/*.glb
+avatars/current.txt
+
+# python / playwright scratch
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS junk
+Thumbs.db
+.DS_Store
+
+# editor
+.vscode/
+.idea/

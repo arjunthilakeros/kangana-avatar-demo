@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kangana Avatar Upload</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #0b0c12 0%, #1a1d2e 100%);
+    color: #eee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 60px auto;
+    padding: 0 24px;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    letter-spacing: 0.5px;
+  }
+  .subtitle {
+    color: #888;
+    font-size: 15px;
+    margin-bottom: 32px;
+  }
+  #dropzone {
+    border: 2px dashed #3a4258;
+    border-radius: 16px;
+    padding: 56px 24px;
+    text-align: center;
+    background: rgba(40, 46, 70, 0.4);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  #dropzone:hover, #dropzone.drag {
+    border-color: #7d8cff;
+    background: rgba(75, 111, 255, 0.1);
+  }
+  #dropzone .icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.6;
+  }
+  #dropzone .title {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  #dropzone .hint {
+    color: #888;
+    font-size: 13px;
+  }
+  #file-input { display: none; }
+
+  #status {
+    margin-top: 24px;
+    padding: 16px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    display: none;
+  }
+  #status.visible { display: block; }
+  #status.info     { background: rgba(75, 111, 255, 0.15); border: 1px solid #4b6fff66; color: #c4cfff; }
+  #status.success  { background: rgba(75, 220, 130, 0.15); border: 1px solid #4bdc8266; color: #b3f5cb; }
+  #status.error    { background: rgba(255, 90, 90, 0.15); border: 1px solid #ff5a5a66; color: #ffc4c4; }
+
+  .progress {
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress .bar {
+    height: 100%;
+    background: #7d8cff;
+    width: 0%;
+    transition: width 0.15s;
+  }
+
+  .actions {
+    margin-top: 28px;
+    display: flex;
+    gap: 12px;
+  }
+  .btn {
+    flex: 1;
+    padding: 14px 20px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+  .btn.primary { background: #4b6fff; color: white; }
+  .btn.primary:hover { background: #6383ff; }
+  .btn.primary:disabled { background: #2a3050; color: #666; cursor: not-allowed; }
+  .btn.secondary { background: #2a2e3c; color: #ccc; border: 1px solid #3e4356; }
+  .btn.secondary:hover { background: #353a4c; color: white; }
+
+  .meta {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid #232838;
+    font-size: 13px;
+    color: #777;
+    line-height: 1.6;
+  }
+  .meta code {
+    background: #1b1e29;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #b8c4ff;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Upload Kangana GLB</h1>
+  <div class="subtitle">Replace the current avatar. Demo loads the new file instantly on open.</div>
+
+  <label id="dropzone" for="file-input">
+    <div class="icon">⬆</div>
+    <div class="title">Drop your <code>.glb</code> file here</div>
+    <div class="hint">or click to choose</div>
+    <input id="file-input" type="file" accept=".glb,model/gltf-binary">
+  </label>
+
+  <div id="status"></div>
+
+  <div class="actions">
+    <button id="upload-btn" class="btn primary" disabled>Upload</button>
+    <a id="open-btn" class="btn secondary" href="./kangana-only.html" target="_blank">Open demo →</a>
+  </div>
+
+  <div class="meta">
+    <div>• File saved as <code>avatars/kangana.glb</code> — overwrites the current avatar.</div>
+    <div>• Demo URL never changes: just hard-refresh (Ctrl+F5) after uploading.</div>
+    <div>• Max file size: 200 MB. Validated as a real GLB on the server.</div>
+  </div>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const uploadBtn = document.getElementById('upload-btn');
+const statusEl = document.getElementById('status');
+
+let chosen = null;
+
+function showStatus(kind, html) {
+  statusEl.className = 'visible ' + kind;
+  statusEl.innerHTML = html;
+}
+
+function setChosen(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.glb')) {
+    showStatus('error', `❌ <strong>${file.name}</strong> is not a .glb file.`);
+    chosen = null;
+    uploadBtn.disabled = true;
+    return;
+  }
+  chosen = file;
+  uploadBtn.disabled = false;
+  const mb = (file.size / 1024 / 1024).toFixed(1);
+  showStatus('info', `Ready: <strong>${file.name}</strong> (${mb} MB). Click Upload to apply.`);
+}
+
+fileInput.addEventListener('change', (e) => setChosen(e.target.files[0]));
+
+['dragenter', 'dragover'].forEach(ev =>
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('drag'); })
+);
+['dragleave', 'drop'].forEach(ev =>
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('drag'); })
+);
+dropzone.addEventListener('drop', (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    fileInput.files = e.dataTransfer.files;
+    setChosen(f);
+  }
+});
+
+uploadBtn.addEventListener('click', async () => {
+  if (!chosen) return;
+  uploadBtn.disabled = true;
+  showStatus('info', `Uploading <strong>${chosen.name}</strong>…<div class="progress"><div class="bar" id="bar"></div></div>`);
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', './upload', true);
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) {
+      const pct = (e.loaded / e.total * 100).toFixed(0);
+      const bar = document.getElementById('bar');
+      if (bar) bar.style.width = pct + '%';
+    }
+  };
+
+  xhr.onload = () => {
+    try {
+      const data = JSON.parse(xhr.responseText);
+      if (xhr.status === 200 && data.ok) {
+        const mb = (data.size / 1024 / 1024).toFixed(1);
+        showStatus('success',
+          `✓ Uploaded <strong>${chosen.name}</strong> (${mb} MB). ` +
+          `Avatar replaced. <a href="./kangana-only.html" target="_blank" style="color:#7df59e;text-decoration:underline">Open demo →</a>`
+        );
+      } else {
+        showStatus('error', `❌ ${data.error || 'Upload failed'}`);
+      }
+    } catch (e) {
+      showStatus('error', `❌ Server error: ${xhr.status} ${xhr.statusText}`);
+    }
+    uploadBtn.disabled = false;
+  };
+
+  xhr.onerror = () => {
+    showStatus('error', '❌ Network error during upload');
+    uploadBtn.disabled = false;
+  };
+
+  xhr.send(chosen);
+});
+</script>
+</body>
+</html>

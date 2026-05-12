@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kangana — Demo</title>
+
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #0b0c12 0%, #1a1d2e 100%);
+    color: #eee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+
+  #stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+  }
+
+  #avatar {
+    position: relative;
+    width: 100%; height: 100%;
+    min-width: 0; min-height: 0;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #1f2435 0%, #0a0b13 75%);
+  }
+  #avatar canvas { display: block; }
+
+  #panel {
+    padding: 32px 28px;
+    overflow-y: auto;
+    border-left: 1px solid #1f2230;
+    background: #11131a;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    letter-spacing: 0.3px;
+  }
+  .subtitle {
+    color: #8892a6;
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+
+  .lines { display: flex; flex-direction: column; gap: 10px; }
+
+  .line {
+    background: rgba(40, 46, 70, 0.4);
+    border: 1px solid #2a2e3c;
+    border-radius: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #d8dce8;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .line:hover { background: rgba(75, 111, 255, 0.1); border-color: #4b6fff66; }
+  .line.active {
+    background: rgba(75, 111, 255, 0.2);
+    border-color: #4b6fff;
+    box-shadow: 0 0 0 1px #4b6fff66;
+  }
+  .line.active::before {
+    content: "▶";
+    position: absolute;
+    left: -22px; top: 14px;
+    color: #7d8cff;
+    font-size: 11px;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  .line.disabled { opacity: 0.35; pointer-events: none; }
+  .line .num {
+    color: #7d8cff;
+    font-weight: 600;
+    margin-right: 8px;
+    font-size: 12.5px;
+  }
+
+  .actions {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    flex: 1;
+    padding: 11px 16px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .btn.stop { background: rgba(255, 90, 90, 0.12); color: #ffb3b3; border-color: #ff5a5a44; }
+  .btn.stop:hover { background: rgba(255, 90, 90, 0.2); color: #fff; }
+  .btn.upload { background: #2a2e3c; color: #ccc; border-color: #3e4356; }
+  .btn.upload:hover { background: #353a4c; color: white; }
+
+  .meta {
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 1px solid #1f2230;
+    font-size: 11.5px;
+    color: #666;
+    line-height: 1.7;
+  }
+  .meta strong { color: #aab; font-weight: 500; }
+
+  /* loading overlay */
+  #loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: radial-gradient(circle at 50% 40%, #1f2435 0%, #0a0b13 75%);
+    transition: opacity 0.4s;
+    z-index: 5;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 3px solid rgba(125, 140, 255, 0.2);
+    border-top-color: #7d8cff;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading .text {
+    font-size: 14px;
+    color: #aab;
+    font-weight: 500;
+  }
+  #loading .bar-wrap {
+    width: 240px;
+    height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #loading .bar {
+    height: 100%;
+    background: linear-gradient(90deg, #4b6fff, #7d8cff);
+    width: 0%;
+    transition: width 0.2s;
+  }
+
+  /* error banner */
+  #error {
+    display: none;
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255, 90, 90, 0.15);
+    border: 1px solid #ff5a5a66;
+    color: #ffc4c4;
+    padding: 20px 28px;
+    border-radius: 12px;
+    font-size: 14px;
+    max-width: 480px;
+    text-align: center;
+    z-index: 10;
+  }
+  #error.visible { display: block; }
+  #error a { color: #ffb3b3; text-decoration: underline; }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three":          "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js/+esm",
+    "three/addons/":  "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "talkinghead":    "./modules/talkinghead.mjs"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="stage">
+  <div id="avatar">
+    <div id="loading">
+      <div class="spinner"></div>
+      <div class="text" id="loading-text">Loading avatar…</div>
+      <div class="bar-wrap"><div class="bar" id="loading-bar"></div></div>
+    </div>
+    <div id="error"></div>
+  </div>
+
+  <div id="panel">
+    <h1>Kangana — Demo</h1>
+    <div class="subtitle">Click a line below to hear her speak.</div>
+
+    <div class="lines">
+      <div class="line disabled" data-idx="0">
+        <span class="num">1.</span>Hello? Oh my god. Hi. Welcome to Eros Realms.
+      </div>
+      <div class="line disabled" data-idx="1">
+        <span class="num">2.</span>I know Vyas already gave you the whole serious speech. Very poetic, very grand. Very him. I will keep it simple — this place is extraordinary. You are going to have experiences here that you will not forget. I promise you that.
+      </div>
+      <div class="line disabled" data-idx="2">
+        <span class="num">3.</span>And yes, before you ask — I insisted on calling first. So, here I am.
+      </div>
+      <div class="line disabled" data-idx="3">
+        <span class="num">4.</span>Go explore. Let Vyas take you wherever he has planned. And then find me. I will be around. Cannot wait to meet you properly.
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="stop" class="btn stop">Stop</button>
+      <a href="./upload.html" class="btn upload">Upload new GLB</a>
+    </div>
+
+    <div class="meta">
+      <div>Avatar file: <strong id="meta-size">—</strong></div>
+      <div>Load time: <strong id="meta-time">—</strong></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { TalkingHead } from "talkinghead";
+
+const nodeAvatar    = document.getElementById('avatar');
+const loadingEl     = document.getElementById('loading');
+const loadingText   = document.getElementById('loading-text');
+const loadingBar    = document.getElementById('loading-bar');
+const errorEl       = document.getElementById('error');
+const metaSize      = document.getElementById('meta-size');
+const metaTime      = document.getElementById('meta-time');
+const lines         = [...document.querySelectorAll('.line')];
+const stopBtn       = document.getElementById('stop');
+
+function showError(msg) {
+  errorEl.innerHTML = msg + '<br><br><a href="./upload.html">Try uploading a new GLB →</a>';
+  errorEl.classList.add('visible');
+  loadingEl.classList.add('hidden');
+}
+
+const head = new TalkingHead(nodeAvatar, {
+  lipsyncModules: ["en"],
+  lipsyncLang: "en",
+  cameraView: "upper",
+  avatarMood: "happy",
+  dracoEnabled: true
+});
+
+const t0 = performance.now();
+
+try {
+  await head.showAvatar({
+    url: `./avatars/kangana.glb?t=${Date.now()}`,
+    body: 'F',
+    avatarMood: 'happy',
+    lipsyncLang: 'en'
+  }, (ev) => {
+    if (ev.lengthComputable) {
+      const pct = (ev.loaded / ev.total) * 100;
+      loadingBar.style.width = pct + '%';
+      loadingText.textContent = `Loading avatar… ${Math.round(pct)}%`;
+    } else if (ev.loaded) {
+      loadingText.textContent = `Loading avatar… ${(ev.loaded / 1_048_576).toFixed(1)} MB`;
+    }
+  });
+  loadingEl.classList.add('hidden');
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+  metaTime.textContent = `${elapsed} s`;
+
+  try {
+    const r = await fetch('./avatars/kangana.glb', { method: 'HEAD' });
+    const size = r.headers.get('content-length');
+    if (size) metaSize.textContent = `${(parseInt(size) / 1_048_576).toFixed(1)} MB`;
+  } catch (e) {}
+} catch (err) {
+  showError('Failed to load avatar: <code>' + (err.message || err) + '</code>');
+  console.error(err);
+}
+
+// Preload audio
+const clips = [];
+try {
+  for (let i = 0; i < 4; i++) {
+    const [mp3Buf, timings] = await Promise.all([
+      fetch(`./audio-demo/line${i}.mp3`).then(r => r.arrayBuffer()),
+      fetch(`./audio-demo/line${i}.json`).then(r => r.json())
+    ]);
+    const audio = await head.audioCtx.decodeAudioData(mp3Buf);
+    clips.push({
+      audio,
+      words: timings.words,
+      wtimes: timings.wtimes.map(t => t - 150),
+      wdurations: timings.wdurations
+    });
+  }
+  lines.forEach(l => l.classList.remove('disabled'));
+} catch (err) {
+  console.error('audio load:', err);
+}
+
+function play(idx) {
+  const clip = clips[idx];
+  if (!clip) return;
+  head.stopSpeaking();
+  lines.forEach(l => l.classList.remove('active'));
+  lines[idx].classList.add('active');
+
+  const endT = clip.wtimes[clip.wtimes.length - 1] + clip.wdurations[clip.wdurations.length - 1];
+  head.speakAudio({
+    audio: clip.audio,
+    words: clip.words,
+    wtimes: clip.wtimes,
+    wdurations: clip.wdurations,
+    markers: [() => lines[idx].classList.remove('active')],
+    mtimes: [endT]
+  });
+}
+
+lines.forEach(l => l.addEventListener('click', () => play(Number(l.dataset.idx))));
+stopBtn.addEventListener('click', () => {
+  head.stopSpeaking();
+  lines.forEach(l => l.classList.remove('active'));
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') head.start();
+  else { head.stop(); head.stopSpeaking(); }
+});
+</script>
+
+</body>
+</html>
